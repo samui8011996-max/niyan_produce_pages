@@ -23,6 +23,8 @@ export async function onRequestPost(context) {
   const payload = body.payload || {};
   try {
     const data = await handle(env.DB, action, payload);
+    // 只要是寫入（新增/修改/刪除）成功，就把版本號 +1，讓其他分頁的輪詢知道要重抓
+    if (!READ_ACTIONS.has(action)) await bumpVersion(env.DB);
     return json({ ok: true, data });
   } catch (err) {
     return json({ ok: false, error: err.message });
@@ -53,6 +55,7 @@ const text2bool = (v) => v === '是' || v === true || v === 'TRUE';
 async function handle(DB, action, p) {
   switch (action) {
     case 'getAll':          return getAll(DB);
+    case 'fingerprint':     return fingerprint(DB);
     case 'addOrder':        return addOrder(DB, p);
     case 'addOrderQty':     await assertNotArchived(DB, p.id);      return addOrderQty(DB, p);
     case 'setOrderQty':     await assertNotArchived(DB, p.id);      return setOrderQty(DB, p);
@@ -78,8 +81,40 @@ async function assertNotArchived(DB, orderId) {
   if (row && row.a === '是') throw new Error('此訂單已封存，無法編輯');
 }
 
+/* ---------- 版本號（輪詢用）----------
+ * 2026-11-17 踩到：前端每 10 秒整包 getAll(約 2,300 列)，D1 免費額度算的是「掃過幾列」
+ * (每天 500 萬，全帳號共用)，一台電腦開 6 小時左右就用光，所有 App 一起被擋。
+ * 改成：每次寫入把 app_version 表裡 produce 的版本號 +1，前端每 10 秒只問版本號(讀 1 列)，
+ * 數字變了才整包 getAll。
+ */
+const READ_ACTIONS = new Set(['getAll', 'fingerprint']);
+const VERSION_APP = 'produce';
+
+async function bumpVersion(DB) {
+  try {
+    await DB.prepare(
+      'INSERT INTO app_version (app, v) VALUES (?, 1) ON CONFLICT(app) DO UPDATE SET v = v + 1'
+    ).bind(VERSION_APP).run();
+  } catch (e) {
+    // 版本號沒更新到不影響寫入本身；前端每 5 分鐘還有一次保險整包重抓
+    console.error('bumpVersion failed', e);
+  }
+}
+
+async function fingerprint(DB) {
+  try {
+    const r = await DB.prepare('SELECT v FROM app_version WHERE app = ?').bind(VERSION_APP).first();
+    if (r) return { fp: 'v' + r.v };
+  } catch (e) {
+    console.error('app_version read failed', e);
+  }
+  return { fp: null };   // 讀不到 → 前端當作「有變動」直接整包抓，跟以前一樣
+}
+
 /* ---------- 讀取 ---------- */
 async function getAll(DB) {
+  // 先取版本號再讀資料：中間有人寫入的話版本號會「舊一點」，頂多下次多抓一次，不會漏
+  const { fp } = await fingerprint(DB);
   const [ord, mk, gr, ws, st] = await Promise.all([
     DB.prepare('SELECT * FROM orders').all(),
     DB.prepare('SELECT * FROM mfg_records').all(),
@@ -134,6 +169,7 @@ async function getAll(DB) {
     customStyles: byType['款式'],
     customColors: byType['顏色'],
     customSizes: byType['大小'],
+    fp,
   };
 }
 

@@ -2693,6 +2693,32 @@ function setSheetUrl(url) {
   try { localStorage.setItem(SHEET_URL_KEY, url || ''); } catch {}
 }
 const REFRESH_INTERVAL = 10000; // 10 秒自動同步
+let lastFp = null;              // 上一次整包同步到的版本號
+let pollTicks = 0;
+
+/* 下班時間（台灣時間 19:00 ~ 隔天 06:00）不自動輪詢，省 D1 讀取額度。
+ * 這段時間打開網頁、自己新增修改都照常，只是別人改的不會自動跳出來（重新整理就會有）。 */
+function isOffHours() {
+  const h = new Date(Date.now() + 8 * 3600 * 1000).getUTCHours();
+  return h >= 19 || h < 6;
+}
+
+/* 輪詢：先問版本號（只讀 D1 1 列），沒變就不抓整包。
+ * 2026-11-17 以前每 10 秒直接整包 getAll（約 2,300 列），把整個帳號的 D1 每日額度用光。 */
+async function pollTick() {
+  if (document.visibilityState !== 'visible') return;
+  if (document.getElementById('modal').classList.contains('show')) return;
+  if (isOffHours()) return;
+  // 每 30 次（約 5 分鐘）不管版本號都整包抓一次當保險
+  const force = (++pollTicks % 30 === 0);
+  if (!force && lastFp) {
+    try {
+      const r = await api('fingerprint');
+      if (r && r.fp && r.fp === lastFp) return;
+    } catch (_) { return; }
+  }
+  await loadAll();
+}
 
 /* ================================================
    音效系統（Web Audio API 合成）
@@ -2983,6 +3009,7 @@ function hydrateFromCache() {
 async function loadAll() {
   try {
     const data = await api('getAll');
+    lastFp = data.fp || null;   // 輪詢用的版本號，見下方 pollTick
 
     // 記住這次同步「之前」每張訂單的數量，用來偵測有沒有人（可能在別台裝置）追加了數量
     const prevQtyMap = new Map((state._allOrders || []).map(o => [o.id, Number(o.quantity) || 0]));
@@ -5488,11 +5515,7 @@ function showConfigWarning() {
   await loadAll();
 
   // 自動同步
-  setInterval(async () => {
-    if (document.visibilityState === 'visible' && !document.getElementById('modal').classList.contains('show')) {
-      await loadAll();
-    }
-  }, REFRESH_INTERVAL);
+  setInterval(pollTick, REFRESH_INTERVAL);
 })();
 </script>
 
