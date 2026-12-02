@@ -1196,11 +1196,14 @@
     position: absolute; top: 0; left: 0; right: 0; height: 2px;
     background: linear-gradient(90deg, transparent, var(--teal-2), transparent);
   }
-  /* 右上角關閉 X：sticky 讓視窗往下捲時也一直在右上角 */
+  /* 右上角關閉 X：放在不會捲動的外框上，視窗怎麼捲都固定在右上角 */
+  .modal-frame {
+    position: relative;
+    max-width: 560px;
+    width: 100%;
+  }
   .modal-x {
-    position: sticky; top: 0;
-    float: right;
-    margin: -16px -16px 0 8px;
+    position: absolute; top: 10px; right: 14px;
     width: 36px; height: 36px;
     border: 1px solid var(--teal-1);
     border-radius: 50%;
@@ -2613,8 +2616,9 @@
 
 <!-- ============== Modal：填入完成 / 清洗 ============== -->
 <div class="modal-overlay" id="modal" onclick="closeModalIfBackdrop(event)">
+  <div class="modal-frame">
+  <button type="button" class="modal-x" onclick="closeModal()" aria-label="關閉" title="關閉">×</button>
   <div class="modal">
-    <button type="button" class="modal-x" onclick="closeModal()" aria-label="關閉" title="關閉">×</button>
     <h3 id="modal-title">UPDATE PROGRESS</h3>
     <div class="sub" id="modal-sub"></div>
 
@@ -2666,6 +2670,7 @@
       <button type="button" class="btn btn-primary" id="modal-submit" onclick="submitProgress()">記錄</button>
     </div>
   </div>
+</div>
 </div>
 
 <div class="toast-container" id="toast-container"></div>
