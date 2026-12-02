@@ -1196,6 +1196,22 @@
     position: absolute; top: 0; left: 0; right: 0; height: 2px;
     background: linear-gradient(90deg, transparent, var(--teal-2), transparent);
   }
+  /* 右上角關閉 X：sticky 讓視窗往下捲時也一直在右上角 */
+  .modal-x {
+    position: sticky; top: 0;
+    float: right;
+    margin: -16px -16px 0 8px;
+    width: 36px; height: 36px;
+    border: 1px solid var(--teal-1);
+    border-radius: 50%;
+    background: var(--bg-1);
+    color: var(--text-dim);
+    font-size: 22px; line-height: 1;
+    cursor: pointer;
+    z-index: 5;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .modal-x:hover { color: var(--teal-2); border-color: var(--teal-2); }
   .modal h3 {
     font-family: 'Orbitron', sans-serif;
     font-size: 16px;
@@ -2598,6 +2614,7 @@
 <!-- ============== Modal：填入完成 / 清洗 ============== -->
 <div class="modal-overlay" id="modal" onclick="closeModalIfBackdrop(event)">
   <div class="modal">
+    <button type="button" class="modal-x" onclick="closeModal()" aria-label="關閉" title="關閉">×</button>
     <h3 id="modal-title">UPDATE PROGRESS</h3>
     <div class="sub" id="modal-sub"></div>
 
