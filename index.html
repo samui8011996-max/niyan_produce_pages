@@ -1179,6 +1179,9 @@
     overflow-y: auto;
   }
   .modal-overlay.show { display: flex; }
+  /* 彈出視窗開著時，後面主網站不能捲；視窗捲到底也不會帶動後面 */
+  html.modal-open, html.modal-open body { overflow: hidden; }
+  .modal-overlay, .modal { overscroll-behavior: contain; }
   .modal {
     background: var(--bg-1);
     border: 1px solid var(--teal-1);
@@ -4260,6 +4263,7 @@ function openModal(orderId) {
   renderAppendLog(orderId);
   updateModalDoneBtn();
   document.getElementById('modal').classList.add('show');
+  document.documentElement.classList.add('modal-open');
 }
 // iOS：點 modal 內非輸入區就收鍵盤，避免 fixed 版面觸控錯位
 (function () {
@@ -4523,6 +4527,7 @@ function switchTab(tab) {
 
 function closeModal() {
   document.getElementById('modal').classList.remove('show');
+  document.documentElement.classList.remove('modal-open');
   state.currentOrderId = null;
 }
 
